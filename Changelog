@@ -1,5 +1,18 @@
 发行说明:记录每次SDK更新的说明,最新版本的SDK包含以前所有版本的更新内容。
 ---------------------------------------------------------------------
+【版本:v0.9.280】
+涉及产品：BOS
+    新增ObjectSet相关接口
+    Multi-Delete接口补充多版本相关字段
+涉及产品：AgentWorks
+    新增 AgentWorks（Agent 托管平台）SDK，共 26 个接口：
+    Agent 管理：创建、更新、查询详情、查询列表、删除
+    模型服务：查询模型列表、新建/编辑/删除自定义模型接入点、检测模型接入点连通性
+    MCP 管理：创建、更新、查询详情、查询列表、删除、查询工具列表
+    会话管理：创建会话、同步发消息、订阅事件流（SSE）、查询单个会话、查询会话列表、删除会话
+    聊天记录：查询聊天记录列表、查询单条聊天记录
+    文件管理：上传、查询列表、下载、删除
+    查询会话列表支持 status 多选筛选（IN 语义，取原始状态 CREATING、RUNNING、PAUSED、HIBERNATED、PROVISIONING、FAILED、ENDED），保留 state 参数兼容历史调用
 【版本:v0.9.279】
 涉及产品：AIHC
     具身评测创建与详情支持自建推理服务（modelType=selfHosted），bearerToken 与 url query 不进 String() 输出
@@ -10,6 +23,8 @@
 【版本:v0.9.278】
 涉及产品：AIHC
     新增具身评测 OpenAPI：创建、列表、详情、停止、删除、结果、回放视频、可评测模型、模型元数据、评测集元数据
+涉及产品：BCC
+    按规格创建实例(CreateInstanceBySpecV2)支持联合购买预留实例券，新增ReservedInstance参数，返回值新增ReservedInstanceIds
 【版本:v0.9.277】
 涉及产品：BOS
     ObjectKey参数合法性检查bug修复

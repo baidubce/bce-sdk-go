@@ -28,6 +28,7 @@ bce-sdk-go
 |--bce                    //BCE公用基础组件
 |--http                   //BCE的http通信模块
 |--services               //BCE相关服务目录
+|  |--agentworks          //Agent 托管平台
 |  |--aihc                //百舸异构计算平台
 |  |--appblb              //应用型负载均衡服务目录
 |  |--as                  //弹性伸缩
@@ -253,6 +254,7 @@ myLogger.Info("this is my own logger from the sdk")
 产品名称   | 产品缩写          | 导入路径                                                   | 说明文档
 -----------|---------------|--------------------------------------------------------|----------
 百舸自定义部署 | AihcInference | github.com/baidubce/bce-sdk-go/services/aihc/inference | [AIHC_INFERENCE.md](./doc/AIHC_INFERENCE.md)
+Agent 托管平台 | AgentWorks    | github.com/baidubce/bce-sdk-go/services/agentworks     | [AGENTWORKS.md](./doc/AGENTWORKS.md)
 应用型负载均衡 | APPBLB        | github.com/baidubce/bce-sdk-go/services/appblb         | [APPBLB.md](./doc/APPBLB.md)
 物理服务器 | BBC           | github.com/baidubce/bce-sdk-go/services/bbc            | [BBC.md](./doc/BBC.md)
 云服务器 | BCC           | github.com/baidubce/bce-sdk-go/services/bcc            | [BCC.md](./doc/BCC.md)

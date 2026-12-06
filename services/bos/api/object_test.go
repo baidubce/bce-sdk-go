@@ -8,6 +8,7 @@ import (
 	"hash/crc64"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -972,6 +973,61 @@ func TestDeleteMultipleObjects(t *testing.T) {
 	res, err = DeleteMultipleObjects(client, bucket, objectListStream7, nil)
 	ExpectEqual(t, nil, err)
 	ExpectEqual(t, 2, len(res.Errors))
+}
+
+func TestDeleteMultipleObjectsArgsWithVersionId(t *testing.T) {
+	// versioned entry: versionId must be present in the request body
+	args := &DeleteMultipleObjectsArgs{
+		Objects: []DeleteObjectArgs{
+			{Key: "obj1", VersionId: "v1"},
+			{Key: "obj1", VersionId: "v2"},
+		},
+	}
+	b, err := json.Marshal(args)
+	ExpectEqual(t, nil, err)
+	ExpectEqual(t, `{"objects":[{"key":"obj1","versionId":"v1"},{"key":"obj1","versionId":"v2"}]}`, string(b))
+
+	// unversioned entry: an empty versionId must be omitted, otherwise the
+	// request body would change for existing callers.
+	args = &DeleteMultipleObjectsArgs{Objects: []DeleteObjectArgs{{Key: "obj1"}}}
+	b, err = json.Marshal(args)
+	ExpectEqual(t, nil, err)
+	ExpectEqual(t, `{"objects":[{"key":"obj1"}]}`, string(b))
+}
+
+func TestDeleteMultipleObjectsWithVersionId(t *testing.T) {
+	client, err := NewMockBosClient()
+	ExpectEqual(t, nil, err)
+
+	respBody := `{
+		"errors": [
+			{
+				"key": "obj1",
+				"versionId": "v2",
+				"code": "NoSuchKey",
+				"message": "The specified key does not exist.",
+				"deleteMarker": true,
+				"deleteMarkerVersionId": "v3"
+			}
+		]
+	}`
+	ct := attachCaptureClient(client, respBody)
+
+	body, err := bce.NewBodyFromString(`{"objects":[{"key":"obj1","versionId":"v1"},{"key":"obj1","versionId":"v2"}]}`)
+	ExpectEqual(t, nil, err)
+	res, err := DeleteMultipleObjects(client, "test-bucket", body, nil)
+	ExpectEqual(t, nil, err)
+
+	ExpectEqual(t, "POST", ct.req.Method)
+	ExpectEqual(t, true, strings.Contains(ct.body, `"versionId":"v1"`))
+	ExpectEqual(t, true, strings.Contains(ct.body, `"versionId":"v2"`))
+
+	ExpectEqual(t, 1, len(res.Errors))
+	ExpectEqual(t, "obj1", res.Errors[0].Key)
+	ExpectEqual(t, "v2", res.Errors[0].VersionId)
+	ExpectEqual(t, "NoSuchKey", res.Errors[0].Code)
+	ExpectEqual(t, true, res.Errors[0].DeleteMarker)
+	ExpectEqual(t, "v3", res.Errors[0].DeleteMarkerVersionId)
 }
 
 func TestGeneratePresignedUrlInternal(t *testing.T) {

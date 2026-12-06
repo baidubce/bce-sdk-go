@@ -601,57 +601,58 @@ type CreateInstanceBySpecArgs struct {
 }
 
 type CreateInstanceBySpecArgsV2 struct {
-	ImageId                    string           `json:"imageId"`
-	Spec                       string           `json:"spec"`
-	RootDiskSizeInGb           int              `json:"rootDiskSizeInGb,omitempty"`
-	RootDiskStorageType        StorageType      `json:"rootDiskStorageType,omitempty"`
-	EphemeralDisks             []EphemeralDisk  `json:"ephemeralDisks,omitempty"`
-	CreateCdsList              []CreateCdsModel `json:"createCdsList,omitempty"`
-	NetWorkCapacityInMbps      int              `json:"networkCapacityInMbps,omitempty"`
-	EipName                    string           `json:"eipName,omitempty"`
-	InternetChargeType         string           `json:"internetChargeType,omitempty"`
-	PurchaseCount              int              `json:"purchaseCount,omitempty"`
-	PurchaseMinCount           int              `json:"purchaseMinCount,omitempty"`
-	Name                       string           `json:"name,omitempty"`
-	Hostname                   string           `json:"hostname,omitempty"`
-	IsOpenHostnameDomain       *bool            `json:"isOpenHostnameDomain"`
-	AutoSeqSuffix              *bool            `json:"autoSeqSuffix"`
-	AdminPass                  string           `json:"adminPass,omitempty"`
-	Billing                    Billing          `json:"billing"`
-	ZoneName                   string           `json:"zoneName,omitempty"`
-	SubnetId                   string           `json:"subnetId,omitempty"`
-	SecurityGroupId            string           `json:"securityGroupId,omitempty"`
-	EnterpriseSecurityGroupId  string           `json:"enterpriseSecurityGroupId,omitempty"`
-	SecurityGroupIds           []string         `json:"securityGroupIds,omitempty"`
-	EnterpriseSecurityGroupIds []string         `json:"enterpriseSecurityGroupIds,omitempty"`
-	EniIds                     []string         `json:"eniIds,omitempty"`
-	RelationTag                *bool            `json:"relationTag"`
-	Tags                       []model.TagModel `json:"tags,omitempty"`
-	KeypairId                  string           `json:"keypairId"`
-	AutoRenewTimeUnit          string           `json:"autoRenewTimeUnit"`
-	AutoRenewTime              int              `json:"autoRenewTime"`
-	RaidId                     string           `json:"raidId,omitempty"`
-	EnableNuma                 *bool            `json:"enableNuma"`
-	DataPartitionType          string           `json:"dataPartitionType,omitempty"`
-	RootPartitionType          string           `json:"rootPartitionType,omitempty"`
-	CdsAutoRenew               *bool            `json:"cdsAutoRenew"`
-	AspId                      string           `json:"aspId"`
-	InternalIps                []string         `json:"internalIps,omitempty"`
-	DeployId                   string           `json:"deployId,omitempty"`
-	UserData                   string           `json:"userData,omitempty"`
-	ClientToken                string           `json:"-"`
-	RequestToken               string           `json:"requestToken"`
-	DeployIdList               []string         `json:"deployIdList"`
-	DetetionProtection         int              `json:"deletionProtection"`
-	IsOpenIpv6                 *bool            `json:"isOpenIpv6"`
-	SpecId                     string           `json:"specId,omitempty"`
-	IsOpenHostEye              *bool            `json:"isOpenHostEye"`
-	BidModel                   string           `json:"bidModel,omitempty"`
-	BidPrice                   string           `json:"bidPrice,omitempty"`
-	ResGroupId                 string           `json:"resGroupId,omitempty"`
-	EnableHt                   *bool            `json:"enableHt"`
-	KeepImageLogin             bool             `json:"keepImageLogin"`
-	EhcClusterId               string           `json:"ehcClusterId,omitempty"`
+	ImageId                    string                       `json:"imageId"`
+	Spec                       string                       `json:"spec"`
+	RootDiskSizeInGb           int                          `json:"rootDiskSizeInGb,omitempty"`
+	RootDiskStorageType        StorageType                  `json:"rootDiskStorageType,omitempty"`
+	EphemeralDisks             []EphemeralDisk              `json:"ephemeralDisks,omitempty"`
+	CreateCdsList              []CreateCdsModel             `json:"createCdsList,omitempty"`
+	NetWorkCapacityInMbps      int                          `json:"networkCapacityInMbps,omitempty"`
+	EipName                    string                       `json:"eipName,omitempty"`
+	InternetChargeType         string                       `json:"internetChargeType,omitempty"`
+	PurchaseCount              int                          `json:"purchaseCount,omitempty"`
+	PurchaseMinCount           int                          `json:"purchaseMinCount,omitempty"`
+	Name                       string                       `json:"name,omitempty"`
+	Hostname                   string                       `json:"hostname,omitempty"`
+	IsOpenHostnameDomain       *bool                        `json:"isOpenHostnameDomain"`
+	AutoSeqSuffix              *bool                        `json:"autoSeqSuffix"`
+	AdminPass                  string                       `json:"adminPass,omitempty"`
+	Billing                    Billing                      `json:"billing"`
+	ZoneName                   string                       `json:"zoneName,omitempty"`
+	SubnetId                   string                       `json:"subnetId,omitempty"`
+	SecurityGroupId            string                       `json:"securityGroupId,omitempty"`
+	EnterpriseSecurityGroupId  string                       `json:"enterpriseSecurityGroupId,omitempty"`
+	SecurityGroupIds           []string                     `json:"securityGroupIds,omitempty"`
+	EnterpriseSecurityGroupIds []string                     `json:"enterpriseSecurityGroupIds,omitempty"`
+	EniIds                     []string                     `json:"eniIds,omitempty"`
+	RelationTag                *bool                        `json:"relationTag"`
+	Tags                       []model.TagModel             `json:"tags,omitempty"`
+	KeypairId                  string                       `json:"keypairId"`
+	AutoRenewTimeUnit          string                       `json:"autoRenewTimeUnit"`
+	AutoRenewTime              int                          `json:"autoRenewTime"`
+	RaidId                     string                       `json:"raidId,omitempty"`
+	EnableNuma                 *bool                        `json:"enableNuma"`
+	DataPartitionType          string                       `json:"dataPartitionType,omitempty"`
+	RootPartitionType          string                       `json:"rootPartitionType,omitempty"`
+	CdsAutoRenew               *bool                        `json:"cdsAutoRenew"`
+	AspId                      string                       `json:"aspId"`
+	InternalIps                []string                     `json:"internalIps,omitempty"`
+	DeployId                   string                       `json:"deployId,omitempty"`
+	UserData                   string                       `json:"userData,omitempty"`
+	ClientToken                string                       `json:"-"`
+	RequestToken               string                       `json:"requestToken"`
+	DeployIdList               []string                     `json:"deployIdList"`
+	DetetionProtection         int                          `json:"deletionProtection"`
+	IsOpenIpv6                 *bool                        `json:"isOpenIpv6"`
+	SpecId                     string                       `json:"specId,omitempty"`
+	IsOpenHostEye              *bool                        `json:"isOpenHostEye"`
+	BidModel                   string                       `json:"bidModel,omitempty"`
+	BidPrice                   string                       `json:"bidPrice,omitempty"`
+	ResGroupId                 string                       `json:"resGroupId,omitempty"`
+	EnableHt                   *bool                        `json:"enableHt"`
+	KeepImageLogin             bool                         `json:"keepImageLogin"`
+	EhcClusterId               string                       `json:"ehcClusterId,omitempty"`
+	ReservedInstance           *CreateReservedInstanceModel `json:"reservedInstance,omitempty"`
 }
 
 const (
@@ -788,8 +789,9 @@ const (
 )
 
 type CreateInstanceBySpecResult struct {
-	InstanceIds []string `json:"instanceIds"`
-	OrderId     string   `json:"orderId,omitempty"`
+	InstanceIds         []string `json:"instanceIds"`
+	ReservedInstanceIds []string `json:"reservedInstanceIds"`
+	OrderId             string   `json:"orderId,omitempty"`
 }
 
 type ListInstanceArgs struct {
@@ -2841,6 +2843,20 @@ type CreateReservedInstanceArgs struct {
 	Tags                     []Tag  `json:"tags"`
 	EhcClusterId             string `json:"ehcClusterId,omitempty"`
 	TicketId                 string `json:"ticketId,omitempty"`
+}
+
+type CreateReservedInstanceModel struct {
+	ReservedInstanceName     string `json:"reservedInstanceName,omitempty"`
+	OfferingType             string `json:"offeringType"`
+	InstanceCount            int64  `json:"instanceCount,omitempty"`
+	ReservedInstanceCount    int64  `json:"reservedInstanceCount,omitempty"`
+	ReservedInstanceTime     int64  `json:"reservedInstanceTime"`
+	ReservedInstanceTimeUnit string `json:"reservedInstanceTimeUnit,omitempty"`
+	AutoRenewTimeUnit        string `json:"autoRenewTimeUnit,omitempty"`
+	AutoRenewTime            int64  `json:"autoRenewTime,omitempty"`
+	AutoRenew                bool   `json:"autoRenew,omitempty"`
+	EffectiveTime            string `json:"effectiveTime,omitempty"`
+	EhcClusterId             string `json:"ehcClusterId,omitempty"`
 }
 
 type CreateReservedInstanceResponse struct {

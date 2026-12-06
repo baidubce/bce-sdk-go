@@ -1,2 +1,3 @@
 github.com/vectorize-io/hindsight/hindsight-clients/go v0.0.0-20260729160956-08995e301385 h1:gjvHKEKzAinRWjlXFYaMUv/05Bq7S4vSZaLX9bXfEzk=
 github.com/vectorize-io/hindsight/hindsight-clients/go v0.0.0-20260729160956-08995e301385/go.mod h1:Ymui4sondEt530+YdZHhO9jvnIyLbyKqrP5ZFu7kxX0=
+github.com/vectorize-io/hindsight/hindsight-clients/go v0.0.0-20261008160533-6d8b096786df/go.mod h1:QTJg1ptdcxrpDOZ982EazcpJ7DmpMkdxXuWVFGtDR9A=
