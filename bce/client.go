@@ -139,6 +139,12 @@ func (c *BceClient) SendRequest(req *BceRequest, resp *BceResponse) error {
 			teeReader = io.TeeReader(req.Body(), &retryBuf)
 			req.Request.SetBody(ioutil.NopCloser(teeReader))
 		}
+		if retries > 0 {
+			req.SetHeader(http.BCE_DATE, util.FormatISO8601Date(util.NowUTCSeconds()))
+			if c.Config.Credentials != nil {
+				c.Signer.Sign(&req.Request, c.Config.Credentials, c.Config.SignOption)
+			}
+		}
 		httpResp, err := http.Execute(&req.Request)
 
 		if err != nil {
@@ -213,6 +219,12 @@ func (c *BceClient) SendRequestV2(req *BceRequest, resp *BceResponse) error {
 		body.Mark()
 	}
 	for {
+		if retries > 0 {
+			req.SetHeader(http.BCE_DATE, util.FormatISO8601Date(util.NowUTCSeconds()))
+			if c.Config.Credentials != nil {
+				c.Signer.Sign(&req.Request, c.Config.Credentials, c.Config.SignOption)
+			}
+		}
 		httpResp, err := http.Execute(&req.Request)
 		if err != nil {
 			if c.Config.Retry.ShouldRetry(err, retries) {
@@ -298,6 +310,12 @@ func (c *BceClient) SendRequestFromBytes(req *BceRequest, resp *BceResponse, con
 		buf := bytes.NewBuffer(content)
 		req.Request.SetBody(ioutil.NopCloser(buf))
 		defer req.Request.Body().Close() // Manually close the ReadCloser body for retry
+		if retries > 0 {
+			req.SetHeader(http.BCE_DATE, util.FormatISO8601Date(util.NowUTCSeconds()))
+			if c.Config.Credentials != nil {
+				c.Signer.Sign(&req.Request, c.Config.Credentials, c.Config.SignOption)
+			}
+		}
 		httpResp, err := http.Execute(&req.Request)
 		if err != nil {
 			if c.Config.Retry.ShouldRetry(err, retries) {
