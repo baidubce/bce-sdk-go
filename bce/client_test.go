@@ -1,14 +1,19 @@
 package bce
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/baidubce/bce-sdk-go/auth"
+	bcehttp "github.com/baidubce/bce-sdk-go/http"
 	"github.com/baidubce/bce-sdk-go/util"
 	"github.com/baidubce/bce-sdk-go/util/log"
 )
@@ -287,4 +292,203 @@ func TestSendRequestV2(t *testing.T) {
 	client.HTTPClient = mockHttpClient13
 	err = client.SendRequestV2(req13, resp13)
 	ExpectEqual(t, bceServiceErro408, err)
+}
+
+type retryAuthAttempt struct {
+	headers    http.Header
+	method     string
+	uri        string
+	body       string
+	observedAt time.Time
+}
+
+// Capture the actual request body before delegating to the existing offline fixture.
+// Returning RequestExpired for a genuinely expired signature models issue #106.
+type retryAuthTransport struct {
+	next        http.RoundTripper
+	expired     http.RoundTripper
+	checkExpiry bool
+	attempts    []retryAuthAttempt
+}
+
+func (r *retryAuthTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	var body []byte
+	if request.Body != nil {
+		var err error
+		body, err = io.ReadAll(request.Body)
+		if err != nil {
+			return nil, err
+		}
+		request.Body = io.NopCloser(bytes.NewReader(body))
+	}
+	headers := make(http.Header)
+	for key, values := range request.Header {
+		for _, value := range values {
+			headers.Add(key, value)
+		}
+	}
+	attempt := retryAuthAttempt{
+		headers: headers, method: request.Method, uri: request.URL.Path,
+		body: string(body), observedAt: time.Now(),
+	}
+	r.attempts = append(r.attempts, attempt)
+	if r.checkExpiry && len(r.attempts) > 1 {
+		parts := strings.Split(headers.Get(bcehttp.AUTHORIZATION), "/")
+		if len(parts) == 6 {
+			signedAt, err := time.Parse("2006-01-02T15:04:05Z", parts[2])
+			expires, parseErr := strconv.ParseInt(parts[3], 10, 64)
+			if err == nil && parseErr == nil && attempt.observedAt.Unix() >= signedAt.Unix()+expires {
+				return r.expired.RoundTrip(request)
+			}
+		}
+	}
+	return r.next.RoundTrip(request)
+}
+
+func runRetryAuthRequest(t *testing.T, sender, failure string, credentials *auth.BceCredentials,
+	timestamp int64, delayMillis int64) ([]retryAuthAttempt, error) {
+	t.Helper()
+	options := []util.MockRoundTripperOption{}
+	if failure == "io" {
+		options = append(options, util.AppendHTTPClientDoError([]error{io.ErrUnexpectedEOF, nil}),
+			util.SetStatusCode(http.StatusOK), util.SetRespBody("{}"))
+	} else {
+		options = append(options, util.AppendStatusCode([]int{http.StatusInternalServerError, http.StatusOK}),
+			util.AppendStatusMsg([]string{"500 Internal Server Error", "200 OK"}),
+			util.AppendRespBody([]string{`{"code":"InternalError","message":"retryable error"}`, "{}"}))
+	}
+	transport := &retryAuthTransport{
+		next:        util.NewMockHTTPClient(options...).Transport,
+		expired:     util.NewMockHTTPClient(util.SetStatusCode(http.StatusForbidden), util.SetRespBody(`{"code":"RequestExpired","message":"expired authorization"}`)).Transport,
+		checkExpiry: delayMillis > 0,
+	}
+	signOptions := &auth.SignOptions{
+		HeadersToSign: auth.DEFAULT_HEADERS_TO_SIGN, Timestamp: timestamp, ExpireSeconds: 1,
+	}
+	config := &BceClientConfiguration{
+		Endpoint: "retry.invalid", Region: DEFAULT_REGION, UserAgent: DEFAULT_USER_AGENT,
+		Credentials: credentials, SignOption: signOptions,
+		Retry:                     NewBackOffRetryPolicy(1, delayMillis, delayMillis),
+		ConnectionTimeoutInMillis: 30000,
+		HTTPClient:                &http.Client{Transport: transport},
+	}
+	client, err := NewBceClientWithExclusiveHTTPClient(config, &auth.BceV1Signer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const payload = "body replayed after retry"
+	body, err := NewBodyFromStringV2(payload, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, resp := &BceRequest{}, &BceResponse{}
+	req.SetMethod(http.MethodPost)
+	req.SetUri("/retry-auth")
+	req.SetBody(body)
+	switch sender {
+	case "SendRequest":
+		err = client.SendRequest(req, resp)
+	case "SendRequestV2":
+		err = client.SendRequestV2(req, resp)
+	case "SendRequestFromBytes":
+		err = client.SendRequestFromBytes(req, resp, []byte(payload))
+	default:
+		t.Fatalf("unknown sender %q", sender)
+	}
+	if len(transport.attempts) != 2 {
+		t.Fatalf("got %d attempts, want 2: %v", len(transport.attempts), err)
+	}
+	for i, attempt := range transport.attempts {
+		if attempt.body != payload {
+			t.Errorf("attempt %d body = %q, want %q", i+1, attempt.body, payload)
+		}
+		if attempt.headers.Get(bcehttp.CONTENT_MD5) != body.ContentMD5() {
+			t.Errorf("attempt %d lost the body checksum", i+1)
+		}
+		if attempt.headers.Get(bcehttp.BCE_REQUEST_ID) != req.RequestId() {
+			t.Errorf("attempt %d changed the request ID", i+1)
+		}
+		if _, dateErr := time.Parse("2006-01-02T15:04:05Z", attempt.headers.Get(bcehttp.BCE_DATE)); dateErr != nil {
+			t.Errorf("attempt %d has an invalid request date: %v", i+1, dateErr)
+		}
+		if credentials == nil {
+			if attempt.headers.Get(bcehttp.AUTHORIZATION) != "" {
+				t.Errorf("attempt %d signed a request without credentials", i+1)
+			}
+			continue
+		}
+		parts := strings.Split(attempt.headers.Get(bcehttp.AUTHORIZATION), "/")
+		if len(parts) != 6 || parts[0] != auth.BCE_AUTH_VERSION || parts[1] != credentials.AccessKeyId || parts[3] != "1" {
+			t.Fatalf("attempt %d has an invalid authorization format", i+1)
+		}
+		signedAt, parseErr := time.Parse("2006-01-02T15:04:05Z", parts[2])
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		if timestamp != 0 && signedAt.Unix() != timestamp {
+			t.Errorf("attempt %d changed the explicit signing timestamp", i+1)
+		}
+		// Verify that authorization really covers the transmitted headers and body checksum.
+		expected := &bcehttp.Request{}
+		expected.SetMethod(attempt.method)
+		expected.SetUri(attempt.uri)
+		for key := range attempt.headers {
+			expected.SetHeader(key, attempt.headers.Get(key))
+		}
+		expectedOptions := *signOptions
+		expectedOptions.Timestamp = signedAt.Unix()
+		(&auth.BceV1Signer{}).Sign(expected, credentials, &expectedOptions)
+		if expected.Header(bcehttp.AUTHORIZATION) != attempt.headers.Get(bcehttp.AUTHORIZATION) {
+			t.Errorf("attempt %d authorization does not sign the transmitted request", i+1)
+		}
+		t.Logf("attempt %d: date=%s signing_time=%s expiry=1s body_replayed=true", i+1,
+			attempt.headers.Get(bcehttp.BCE_DATE), parts[2])
+	}
+	if signOptions.Timestamp != timestamp {
+		t.Error("mutated the caller's signing options")
+	}
+	return transport.attempts, err
+}
+
+func TestRetryRefreshesAuthentication(t *testing.T) {
+	credentials := &auth.BceCredentials{AccessKeyId: "test-ak", SecretAccessKey: "test-sk"}
+	for _, sender := range []string{"SendRequest", "SendRequestV2", "SendRequestFromBytes"} {
+		for _, failure := range []string{"io", "service"} {
+			t.Run(sender+"/"+failure, func(t *testing.T) {
+				attempts, err := runRetryAuthRequest(t, sender, failure, credentials, 0, 1100)
+				firstTime, parseErr := time.Parse("2006-01-02T15:04:05Z", strings.Split(attempts[0].headers.Get(bcehttp.AUTHORIZATION), "/")[2])
+				if parseErr != nil {
+					t.Fatal(parseErr)
+				}
+				if attempts[1].observedAt.Unix() < firstTime.Unix()+1 {
+					t.Fatal("the first authorization did not actually expire before retry")
+				}
+				if err != nil {
+					t.Errorf("retry with fresh authentication failed: %v", err)
+				}
+				if attempts[1].headers.Get(bcehttp.BCE_DATE) == attempts[0].headers.Get(bcehttp.BCE_DATE) {
+					t.Error("retry reused the expired request date")
+				}
+				if attempts[1].headers.Get(bcehttp.AUTHORIZATION) == attempts[0].headers.Get(bcehttp.AUTHORIZATION) {
+					t.Error("retry reused the expired authorization")
+				}
+			})
+		}
+	}
+}
+
+func TestRetryAuthenticationControls(t *testing.T) {
+	credentials := &auth.BceCredentials{AccessKeyId: "test-ak", SecretAccessKey: "test-sk"}
+	for _, sender := range []string{"SendRequest", "SendRequestV2", "SendRequestFromBytes"} {
+		t.Run(sender+"/unsigned", func(t *testing.T) {
+			if _, err := runRetryAuthRequest(t, sender, "service", nil, 0, 0); err != nil {
+				t.Fatal(err)
+			}
+		})
+		t.Run(sender+"/explicit_timestamp", func(t *testing.T) {
+			if _, err := runRetryAuthRequest(t, sender, "service", credentials, 1609459200, 0); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }
