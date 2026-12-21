@@ -66,12 +66,27 @@ client.SetPathPrefix("/api/agentworks/harness")
 
 ## 代员工操作
 
-企业后端代员工操作时，可设置操作者标识，后续请求都会带上 `X-Agentworks-Actor-Id` 头。
-携带后，Agent Def、模型服务、MCP 这类企业共享资产的写接口会返回 403，会话类接口的可见范围收窄到该员工。
+企业后端代员工调用平台接口时，用 `SetActorId` 声明本次操作归属的员工。同一个 Client 下，
+不带该标识是账号管理员，带上就是该员工。
 
 ```go
-client.SetActorId("zhangsan")
+client.SetActorId("emp-1001")
 ```
+
+`SetActorId` 只设置一次，SDK 会自己决定每个接口发不发 `X-Agentworks-Actor-Id`。按服务端对该头的
+处理方式，接口分三类：
+
+| 服务端行为 | 接口 | SDK 是否发送 |
+| --- | --- | --- |
+| 按员工归档：会话与文件归属该员工，只能看到、操作自己的，访问他人资源返回 404 | 创建会话、同步发消息、订阅事件流、取消当前轮次、查询/删除会话、查询会话列表、查询聊天记录列表、查询单条聊天记录、上传文件、查询文件列表、下载文件、删除文件 | 发送 |
+| 忽略该头，只按账号隔离，发不发结果一样 | 查询 Agent 详情与列表、查询模型列表、查询 MCP 详情与列表等只读接口 | 发送（无影响） |
+| 拒绝该头：仅允许管理员调用，带上返回 403 | 创建/更新/删除 Agent、新建/编辑/删除自定义模型接入点、检测模型接入点连通性、创建/更新/删除 MCP、查询 MCP 工具列表 | 不发送 |
+
+调用方无需逐接口判断，但要知道：**只有第一类的资源会真正按员工隔离**，第二类仍是账号级可见，
+第三类始终以管理员身份执行。哪些路径属于第三类可用 `agentworks.AdminOnlyPaths()` 查询。
+
+该标识只标记归属，不替代认证：请求仍需通过 AK/SK 签名或 IAM API Key 鉴权，取值需为企业可信后端
+按登录用户写入，不要由最终用户直接指定。取值 1–128 个字符，仅允许字母、数字与 `. _ @ : - `。
 
 # 错误处理
 
@@ -236,6 +251,27 @@ err := client.StreamEvents(&agentworks.SendMessageArgs{
 })
 ```
 
+### 取消当前轮次
+
+异步生效：`cancelRequested=true` 只表示取消信号已投递，不表示本轮已立即停止。持锁方在下一次会话锁续期时
+（最晚为锁 TTL 的 1/3，默认约 15 秒）读到取消信号后停止本轮，并中断沙箱内正在执行的内核任务。
+被取消的那一轮，同步 `SendMessage` 返回 `499 RequestCanceled`，`StreamEvents` 以 `*ServiceError`
+（Code 为 `CodeRequestCanceled`）结束。
+
+```go
+cancelled, err := client.CancelTurn(&agentworks.CancelTurnArgs{SessionId: session.SessionId})
+if err != nil {
+	// 会话不存在或不属于调用方返回 404 SessionNotFound
+	return
+}
+if !cancelled.CancelRequested {
+	// 当前没有进行中的轮次，无可取消对象
+}
+```
+
+当前没有进行中的轮次时返回 `CancelRequested=false`，不是错误；可重复调用，轮次结束前重复调用仍返回 `true`。
+本接口不检查会话状态、不唤醒或重建沙箱。
+
 ## 聊天记录
 
 ```go
@@ -269,6 +305,7 @@ files, err := client.ListFiles(&agentworks.ListFilesArgs{
 	PageNo:   1,
 	PageSize: 20,
 })
+// 文件项带 ActorId / TurnId：前者是归属员工（空串为管理员），后者是产出该文件的对话轮次。
 
 // 下载文件到本地
 _, err = client.DownloadFileToPath(&agentworks.DownloadFileArgs{FileId: file.FileId}, "./report-download.pdf")
@@ -279,33 +316,37 @@ _, err = client.DeleteFile(&agentworks.DeleteFileArgs{FileId: file.FileId})
 
 # 接口列表
 
-| 分类 | 接口 | 方法 |
-| --- | --- | --- |
-| Agent 管理 | /v1/agents/create | CreateAgent |
-| Agent 管理 | /v1/agents/update | UpdateAgent |
-| Agent 管理 | /v1/agents/get | GetAgent |
-| Agent 管理 | /v1/agents/list | ListAgents |
-| Agent 管理 | /v1/agents/delete | DeleteAgent |
-| 模型服务 | /v1/agents/models/list | ListModels |
-| 模型服务 | /v1/agents/createModelService | CreateModelService |
-| 模型服务 | /v1/agents/updateModelService | UpdateModelService |
-| 模型服务 | /v1/agents/deleteModelService | DeleteModelService |
-| 模型服务 | /v1/agents/checkModelConnectivity | CheckModelConnectivity |
-| MCP 管理 | /v1/agents/mcps/create | CreateMcp |
-| MCP 管理 | /v1/agents/mcps/update | UpdateMcp |
-| MCP 管理 | /v1/agents/mcps/get | GetMcp |
-| MCP 管理 | /v1/agents/mcps/list | ListMcps |
-| MCP 管理 | /v1/agents/mcps/delete | DeleteMcp |
-| MCP 管理 | /v1/agents/mcps/tools/list | ListMcpTools |
-| 会话管理 | /v1/agents/sessions | CreateSession |
-| 会话管理 | /v1/agents/sessions/message | SendMessage |
-| 会话管理 | /v1/agents/sessions/events | StreamEvents |
-| 会话管理 | /v1/agents/sessions/get | GetSession |
-| 会话管理 | /v1/agents/sessions/list | ListSessions |
-| 会话管理 | /v1/agents/sessions/delete | DeleteSession |
-| 聊天记录 | /v1/agents/sessions/messages/list | ListMessages |
-| 聊天记录 | /v1/agents/sessions/messages/get | GetMessage |
-| 文件管理 | /v1/agents/files/upload | UploadFile |
-| 文件管理 | /v1/agents/files/list | ListFiles |
-| 文件管理 | /v1/agents/files/download | DownloadFile |
-| 文件管理 | /v1/agents/files/delete | DeleteFile |
+下表为 SDK 已封装的接口。「代员工」列标 ✘ 的是仅管理员可调用的企业共享资产管理接口，
+`SetActorId` 后 SDK 会省略 `X-Agentworks-Actor-Id`；其余接口均带该头。
+
+| 分类 | 接口 | 方法 | 代员工 |
+| --- | --- | --- | --- |
+| Agent 管理 | /v1/agents/create | CreateAgent | ✘ |
+| Agent 管理 | /v1/agents/update | UpdateAgent | ✘ |
+| Agent 管理 | /v1/agents/get | GetAgent | |
+| Agent 管理 | /v1/agents/list | ListAgents | |
+| Agent 管理 | /v1/agents/delete | DeleteAgent | ✘ |
+| 模型服务 | /v1/agents/models/list | ListModels | |
+| 模型服务 | /v1/agents/createModelService | CreateModelService | ✘ |
+| 模型服务 | /v1/agents/updateModelService | UpdateModelService | ✘ |
+| 模型服务 | /v1/agents/deleteModelService | DeleteModelService | ✘ |
+| 模型服务 | /v1/agents/checkModelConnectivity | CheckModelConnectivity | ✘ |
+| MCP 管理 | /v1/agents/mcps/create | CreateMcp | ✘ |
+| MCP 管理 | /v1/agents/mcps/update | UpdateMcp | ✘ |
+| MCP 管理 | /v1/agents/mcps/get | GetMcp | |
+| MCP 管理 | /v1/agents/mcps/list | ListMcps | |
+| MCP 管理 | /v1/agents/mcps/delete | DeleteMcp | ✘ |
+| MCP 管理 | /v1/agents/mcps/tools/list | ListMcpTools | ✘ |
+| 会话管理 | /v1/agents/sessions | CreateSession | ✔ |
+| 会话管理 | /v1/agents/sessions/message | SendMessage | ✔ |
+| 会话管理 | /v1/agents/sessions/events | StreamEvents | ✔ |
+| 会话管理 | /v1/agents/sessions/get | GetSession | ✔ |
+| 会话管理 | /v1/agents/sessions/list | ListSessions | ✔ |
+| 会话管理 | /v1/agents/sessions/delete | DeleteSession | ✔ |
+| 会话管理 | /v1/agents/sessions/turn/cancel | CancelTurn | ✔ |
+| 聊天记录 | /v1/agents/sessions/messages/list | ListMessages | ✔ |
+| 聊天记录 | /v1/agents/sessions/messages/get | GetMessage | ✔ |
+| 文件管理 | /v1/agents/files/upload | UploadFile | ✔ |
+| 文件管理 | /v1/agents/files/list | ListFiles | ✔ |
+| 文件管理 | /v1/agents/files/download | DownloadFile | ✔ |
+| 文件管理 | /v1/agents/files/delete | DeleteFile | ✔ |

@@ -80,6 +80,7 @@ const (
 	pathSessionGet     = URI_PREFIX + "/agents/sessions/get"
 	pathSessionList    = URI_PREFIX + "/agents/sessions/list"
 	pathSessionDelete  = URI_PREFIX + "/agents/sessions/delete"
+	pathSessionCancel  = URI_PREFIX + "/agents/sessions/turn/cancel"
 	pathMessageList    = URI_PREFIX + "/agents/sessions/messages/list"
 	pathMessageGet     = URI_PREFIX + "/agents/sessions/messages/get"
 	pathFileUpload     = URI_PREFIX + "/agents/files/upload"
@@ -94,8 +95,10 @@ type Client struct {
 	// pathPrefix 是调用方追加的路径前缀。经控制台网关调用时需设为 /api/agentworks/harness，
 	// 直连服务域名时留空。
 	pathPrefix string
-	// actorId 非空时随每个请求带上 X-Agentworks-Actor-Id，表示代该员工操作。
-	// 携带后 Def、模型服务、MCP 等企业共享资产的写接口会返回 403，会话类接口的可见范围收窄到该员工。
+	// actorId 非空时，除 adminOnlyPaths 里的企业共享资产管理接口外，其余请求都带
+	// X-Agentworks-Actor-Id，表示代该员工操作。会话与文件类接口会因此收窄到该员工的资源；
+	// Def、模型服务、MCP 等管理接口只允许管理员调用，带上该头会被服务端判成员工而返回 403，
+	// 所以这些路径由 adminOnlyPaths 抑制。
 	actorId string
 }
 
@@ -129,6 +132,10 @@ func (c *Client) PathPrefix() string {
 }
 
 // SetActorId 设置代操作员工标识，返回自身以支持链式调用。传空串表示以管理员身份调用。
+//
+// 设置后，SDK 给绝大多数请求带上 X-Agentworks-Actor-Id，只对仅管理员可调用的管理接口
+// （见 AdminOnlyPaths）省略。真正按员工隔离的资源只有会话与文件；只读查询仍按账号可见，
+// 管理接口始终以管理员身份执行。调用方一次设置即可，无需逐接口判断。
 func (c *Client) SetActorId(actorId string) *Client {
 	c.actorId = actorId
 	return c
@@ -139,14 +146,54 @@ func (c *Client) ActorId() string {
 	return c.actorId
 }
 
+// AdminOnlyPaths 返回仅管理员可调用、SDK 不发送 X-Agentworks-Actor-Id 的接口路径。
+//
+// 其余接口在设置过 actorId 后都会带该头。顺序不保证。
+func AdminOnlyPaths() []string {
+	paths := make([]string, 0, len(adminOnlyPaths))
+	for path := range adminOnlyPaths {
+		paths = append(paths, path)
+	}
+	return paths
+}
+
 // url 把接口路径与调用方的路径前缀拼接成最终请求路径。
 func (c *Client) url(path string) string {
 	return c.pathPrefix + path
 }
 
-// headers 返回每个请求都要带上的公共请求头。
-func (c *Client) headers() map[string]string {
+// adminOnlyPaths 是仅管理员可调用、SDK 不发送 X-Agentworks-Actor-Id 的接口。
+//
+// 服务端把这些接口放在 RequireAdmin 之后：请求一旦带 X-Agentworks-Actor-Id 就被判成员工身份，
+// 直接返回 403。其余接口带该头不报错 —— 会话与文件按员工隔离，只读查询忽略该头。
+//
+// 列「不能带」的路径而不是「能带」的，是为了让漏维护的失败方向是安全的：服务端新增一个应冒员工
+// 身份的接口而这里没同步时，请求仍然带头，最坏是显式 403 或不生效；反过来维护「能带」的名单，
+// 漏列会让请求静默退回管理员身份，造成跨用户可见的越权。
+var adminOnlyPaths = map[string]struct{}{
+	// Agent Def 与草稿：企业共享资产，只有管理员能写。
+	pathAgentCreate: {},
+	pathAgentUpdate: {},
+	pathAgentDelete: {},
+	// 模型服务：同上。
+	pathModelCreate:    {},
+	pathModelUpdate:    {},
+	pathModelDelete:    {},
+	pathModelCheckConn: {},
+	// MCP 定义与工具探测：同上。
+	pathMcpCreate:    {},
+	pathMcpUpdate:    {},
+	pathMcpDelete:    {},
+	pathMcpToolsList: {},
+}
+
+// headers 返回该接口需要额外携带的请求头。设置过 actorId 时，除 adminOnlyPaths 里的
+// 管理接口外，其余接口都带 X-Agentworks-Actor-Id。
+func (c *Client) headers(path string) map[string]string {
 	if c.actorId == "" {
+		return nil
+	}
+	if _, ok := adminOnlyPaths[path]; ok {
 		return nil
 	}
 	return map[string]string{HeaderActorId: c.actorId}
@@ -193,7 +240,7 @@ func (c *Client) doJson(path string, body interface{}, extraHeaders map[string]s
 	req := &bce.BceRequest{}
 	req.SetMethod(bcehttp.POST)
 	req.SetUri(c.url(path))
-	for k, v := range c.headers() {
+	for k, v := range c.headers(path) {
 		req.SetHeader(k, v)
 	}
 	for k, v := range extraHeaders {
@@ -242,7 +289,7 @@ func (c *Client) doStream(path string, body interface{}, extraHeaders map[string
 	req := &bce.BceRequest{}
 	req.SetMethod(bcehttp.POST)
 	req.SetUri(c.url(path))
-	for k, v := range c.headers() {
+	for k, v := range c.headers(path) {
 		req.SetHeader(k, v)
 	}
 	for k, v := range extraHeaders {

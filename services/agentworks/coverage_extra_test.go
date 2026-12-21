@@ -47,6 +47,7 @@ func TestAllNilArgs(t *testing.T) {
 		"SendMessage":            mustErr(c.SendMessage(nil)),
 		"GetSession":             mustErr(c.GetSession(nil)),
 		"DeleteSession":          mustErr(c.DeleteSession(nil)),
+		"CancelTurn":             mustErr(c.CancelTurn(nil)),
 		"ListMessages":           mustErr(c.ListMessages(nil)),
 		"GetMessage":             mustErr(c.GetMessage(nil)),
 		"UploadFile":             mustErr(c.UploadFile(nil)),
@@ -104,6 +105,7 @@ func TestErrorPassthrough(t *testing.T) {
 		"GetSession":             mustErr(client.GetSession(&GetSessionArgs{})),
 		"ListSessions":           mustErr(client.ListSessions(&ListSessionsArgs{})),
 		"DeleteSession":          mustErr(client.DeleteSession(&DeleteSessionArgs{})),
+		"CancelTurn":             mustErr(client.CancelTurn(&CancelTurnArgs{})),
 		"ListMessages":           mustErr(client.ListMessages(&ListMessagesArgs{})),
 		"GetMessage":             mustErr(client.GetMessage(&GetMessageArgs{})),
 		"UploadFile":             mustErr(client.UploadFile(&UploadFileArgs{Reader: strings.NewReader("x"), Size: 1})),
@@ -484,15 +486,15 @@ func TestStreamEventsPingAndMultiDataLine(t *testing.T) {
 
 // TestDoJsonWithActorAndError 覆盖 doJson 的 actor 头循环与 ListFiles 的错误传递分支。
 func TestDoJsonWithActorAndError(t *testing.T) {
-	// actor 头循环：带 actor 调 ListAgents
+	// actor 头循环：带 actor 调 ListFiles（不在管理员专属名单内，会带头）
 	var gotActor string
 	c1 := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		gotActor = r.Header.Get(HeaderActorId)
 		_, _ = w.Write([]byte(`{"result":{}}`))
 	})
 	c1.SetActorId("u2")
-	if _, err := c1.ListAgents(&ListAgentsArgs{}); err != nil {
-		t.Fatalf("ListAgents: %v", err)
+	if _, err := c1.ListFiles(&ListFilesArgs{}); err != nil {
+		t.Fatalf("ListFiles: %v", err)
 	}
 	if gotActor != "u2" {
 		t.Errorf("doJson actor 头 = %q", gotActor)

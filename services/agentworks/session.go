@@ -438,6 +438,45 @@ func (c *Client) ListSessions(args *ListSessionsArgs) (*ListSessionsResult, erro
 	return result, nil
 }
 
+// CancelTurnArgs 是 POST /v1/agents/sessions/turn/cancel 的请求体。
+type CancelTurnArgs struct {
+	// SessionId 是会话 ID。
+	SessionId string `json:"sessionId"`
+}
+
+// CancelTurnResult 是 POST /v1/agents/sessions/turn/cancel 的响应 result。
+type CancelTurnResult struct {
+	// CancelRequested 为 true 表示取消信号已投递（当前有进行中的轮次）；false 表示当前没有进行中的轮次。
+	CancelRequested bool `json:"cancelRequested"`
+}
+
+// CancelTurn 取消会话当前正在进行的轮次。
+//
+// 本接口异步生效：返回 CancelRequested=true 只表示取消信号已投递，不表示本轮已立即停止。
+// 持锁方在下一次会话锁续期时读到取消信号（最晚为锁 TTL 的 1/3，默认约 15 秒）后停止本轮。
+// 被取消的那一轮，其 message / events 请求以 499 RequestCanceled 结束；已建立的 SSE 流改为下发
+// 终止性 event: error 事件，本方法对应的 StreamEvents 会把它转成 *ServiceError 返回。
+//
+// 不检查会话状态、不唤醒或重建沙箱：会话不存在或不属于调用方返回 404 SessionNotFound；
+// 会话存在但当前空闲时返回 CancelRequested=false。可重复调用：在轮次结束前重复调用仍返回 true。
+//
+// PARAMS:
+//   - args: 取消参数，SessionId 必填
+//
+// RETURNS:
+//   - *CancelTurnResult: 取消信号是否已投递
+//   - error: nil 或 *ServiceError
+func (c *Client) CancelTurn(args *CancelTurnArgs) (*CancelTurnResult, error) {
+	if args == nil {
+		return nil, newNilArgsError("CancelTurnArgs")
+	}
+	result := &CancelTurnResult{}
+	if _, err := c.doJson(pathSessionCancel, args, nil, result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 // DeleteSessionArgs 是 POST /v1/agents/sessions/delete 的请求体。
 type DeleteSessionArgs struct {
 	// SessionId 是会话 ID。

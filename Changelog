@@ -1,5 +1,23 @@
 发行说明:记录每次SDK更新的说明,最新版本的SDK包含以前所有版本的更新内容。
 ---------------------------------------------------------------------
+【版本:v0.9.281】
+涉及产品：AgentWorks
+    SetActorId 改为默认给所有请求带 X-Agentworks-Actor-Id，只对仅管理员可调用的管理接口
+    （Agent 定义、模型服务、MCP）自动省略；此前统一带会导致这些接口返回 403
+    查询文件列表：文件项新增 actorId、turnId 字段；新增 turnId 筛选参数
+    新增 AdminOnlyPaths() 返回会省略该请求头的接口路径
+    新增取消当前轮次接口（POST /v1/agents/sessions/turn/cancel，CancelTurn），
+    异步取消会话正在进行的一轮；被取消的轮次以 499 RequestCanceled 结束
+涉及产品：BCC
+    新增查询迁移源列表接口(DescribeMigrateSources)
+    新增删除迁移源接口(DeleteMigrateSources)
+    新增创建迁移任务接口(CreateMigrateTask)
+    新增删除迁移任务接口(DeleteMigrateTasks)
+    新增启动迁移任务接口(StartMigrateTask)
+    新增暂停迁移任务接口(PauseMigrateTask)
+    新增启动增量迁移接口(StartIncrementalMigrate)
+    新增完成增量迁移接口(FinishIncrementalMigrate)
+    新增查询迁移任务列表接口(DescribeMigrateTasks)
 【版本:v0.9.280】
 涉及产品：BOS
     新增ObjectSet相关接口

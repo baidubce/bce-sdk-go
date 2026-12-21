@@ -2892,3 +2892,180 @@ func (c *Client) CreateDiagnostic(body *api.CreateDiagnosticReq) (
 func (c *Client) DeleteDiagnosticReport(body *api.DeleteDiagnosticReportReq) error {
 	return api.DeleteDiagnosticReport(c, body)
 }
+
+// DescribeMigrateSources - list migrate sources with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to list migrate sources
+//
+// RETURNS:
+//   - *api.DescribeMigrateSourcesResult: the result of list migrate sources
+//   - error: nil if success otherwise the specific error
+func (c *Client) DescribeMigrateSources(args *api.DescribeMigrateSourcesArgs) (
+	*api.DescribeMigrateSourcesResult, error) {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return nil, jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return nil, err
+	}
+	return api.DescribeMigrateSources(c, body)
+}
+
+// DeleteMigrateSources - delete migrate sources with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to delete migrate sources
+//
+// RETURNS:
+//   - error: nil if success otherwise the specific error
+func (c *Client) DeleteMigrateSources(args *api.DeleteMigrateSourcesArgs) error {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return err
+	}
+	return api.DeleteMigrateSources(c, body)
+}
+
+// CreateMigrateTask - create migrate tasks with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to create migrate task
+//
+// RETURNS:
+//   - *api.CreateMigrateTaskResult: the migrate task ids newly created
+//   - error: nil if success otherwise the specific error
+func (c *Client) CreateMigrateTask(args *api.CreateMigrateTaskArgs) (
+	*api.CreateMigrateTaskResult, error) {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return nil, jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateMigrateTask(c, body)
+}
+
+// DeleteMigrateTasks - delete migrate tasks with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to delete migrate tasks
+//
+// RETURNS:
+//   - error: nil if success otherwise the specific error
+func (c *Client) DeleteMigrateTasks(args *api.MigrateTaskIdsArgs) error {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return err
+	}
+	return api.DeleteMigrateTasks(c, body)
+}
+
+// StartMigrateTask - start migrate tasks with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to start migrate tasks
+//
+// RETURNS:
+//   - error: nil if success otherwise the specific error
+func (c *Client) StartMigrateTask(args *api.MigrateTaskIdsArgs) error {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return err
+	}
+	return api.StartMigrateTask(c, body)
+}
+
+// PauseMigrateTask - pause migrate tasks with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to pause migrate tasks
+//
+// RETURNS:
+//   - error: nil if success otherwise the specific error
+func (c *Client) PauseMigrateTask(args *api.MigrateTaskIdsArgs) error {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return err
+	}
+	return api.PauseMigrateTask(c, body)
+}
+
+// StartIncrementalMigrate - start incremental migrate with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to start incremental migrate
+//
+// RETURNS:
+//   - error: nil if success otherwise the specific error
+func (c *Client) StartIncrementalMigrate(args *api.StartIncrementalMigrateArgs) error {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return err
+	}
+	return api.StartIncrementalMigrate(c, body)
+}
+
+// FinishIncrementalMigrate - finish incremental migrate with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to finish incremental migrate
+//
+// RETURNS:
+//   - error: nil if success otherwise the specific error
+func (c *Client) FinishIncrementalMigrate(args *api.FinishIncrementalMigrateArgs) error {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return err
+	}
+	return api.FinishIncrementalMigrate(c, body)
+}
+
+// DescribeMigrateTasks - list migrate tasks with the specific parameters.
+//
+// PARAMS:
+//   - args: the arguments to list migrate tasks
+//
+// RETURNS:
+//   - *api.DescribeMigrateTasksResult: the result of list migrate tasks
+//   - error: nil if success otherwise the specific error
+func (c *Client) DescribeMigrateTasks(args *api.DescribeMigrateTasksArgs) (
+	*api.DescribeMigrateTasksResult, error) {
+	jsonBytes, jsonErr := json.Marshal(args)
+	if jsonErr != nil {
+		return nil, jsonErr
+	}
+	body, err := bce.NewBodyFromBytes(jsonBytes)
+	if err != nil {
+		return nil, err
+	}
+	return api.DescribeMigrateTasks(c, body)
+}

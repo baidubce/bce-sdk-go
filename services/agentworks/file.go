@@ -60,6 +60,11 @@ type FileInfo struct {
 	AgentId string `json:"agentId,omitempty"`
 	// SessionId 是所属会话，上传文件此字段为空。
 	SessionId string `json:"sessionId,omitempty"`
+	// TurnId 是产出当前内容的对话轮次 ID，与聊天记录的 turnId 对齐。
+	// 空串表示归属不明（用户上传、外部写入、会话释放前兜底同步等）。
+	TurnId string `json:"turnId"`
+	// ActorId 是文件归属的员工标识，空串表示管理员上传或产出。
+	ActorId string `json:"actorId"`
 	// CreateTime 是创建时间，RFC3339 UTC。
 	CreateTime string `json:"createTime"`
 	// UpdateTime 是更新时间，RFC3339 UTC。
@@ -131,7 +136,7 @@ func (c *Client) UploadFile(args *UploadFileArgs) (*FileInfo, error) {
 	req := &bce.BceRequest{}
 	req.SetMethod(bcehttp.POST)
 	req.SetUri(c.url(pathFileUpload))
-	for k, v := range c.headers() {
+	for k, v := range c.headers(pathFileUpload) {
 		req.SetHeader(k, v)
 	}
 	setRawBody(req, body, body.Size(), contentType)
@@ -243,6 +248,8 @@ type ListFilesArgs struct {
 	SessionId string `json:"sessionId,omitempty"`
 	// FileId 按文件 ID 精确匹配。
 	FileId string `json:"fileId,omitempty"`
+	// TurnId 只看该对话轮次产出的文件，整串精确匹配，与聊天记录的 turnId 对齐。
+	TurnId string `json:"turnId,omitempty"`
 	// Name 按文件名最左前缀匹配，不超过 255 字符。
 	Name string `json:"name,omitempty"`
 	// PageNo 页码，默认 1；负数返回 400。

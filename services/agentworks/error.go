@@ -40,6 +40,7 @@ const (
 	CodeSessionQuotaExceeded  = "SessionQuotaExceeded"
 	CodeHarnessTimeout        = "HarnessTimeout"
 	CodeHarnessRequestFailed  = "HarnessRequestFailed"
+	CodeRequestCanceled       = "RequestCanceled"
 	CodeHistoryRateLimited    = "HistoryRateLimited"
 	CodeMessageNotFound       = "MessageNotFound"
 	CodeFileNotFound          = "FileNotFound"

@@ -148,6 +148,11 @@ func TestAllEndpointsHitExpectedPath(t *testing.T) {
 				_, err := c.DeleteSession(&DeleteSessionArgs{SessionId: "s-1"})
 				return err
 			}},
+		{"CancelTurn", "/v1/agents/sessions/turn/cancel", `{"cancelRequested":true}`,
+			func(c *Client) error {
+				_, err := c.CancelTurn(&CancelTurnArgs{SessionId: "s-1"})
+				return err
+			}},
 		{"ListMessages", "/v1/agents/sessions/messages/list", `{"historyStatus":"RECORDED","list":[{"messageId":"m-1"}],"isTruncated":false}`,
 			func(c *Client) error {
 				_, err := c.ListMessages(&ListMessagesArgs{SessionId: "s-1"})

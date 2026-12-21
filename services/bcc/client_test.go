@@ -23,6 +23,12 @@ var (
 	BCC_TestSnapshotId      string
 	BCC_TestAspId           string
 	BCC_TestDeploySetId     string
+
+	// MIGRATE_TEST_SOURCE_ID / MIGRATE_TEST_TASK_ID are mock ids used by the
+	// migrate center write-operation tests. Replace them with real ids to
+	// verify against sandbox.
+	MIGRATE_TEST_SOURCE_ID = "mock-source-id"
+	MIGRATE_TEST_TASK_ID   = "mock-task-id"
 )
 
 // For security reason, ak/sk should not hard write here.
@@ -2672,4 +2678,112 @@ func TestDeleteDiagnosticReport(t *testing.T) {
 
 	err := BCC_CLIENT.DeleteDiagnosticReport(args)
 	ExpectEqual(t.Errorf, err, nil)
+}
+
+func TestDescribeMigrateSources(t *testing.T) {
+	args := &api.DescribeMigrateSourcesArgs{
+		MaxKeys: 10,
+	}
+	if res, err := BCC_CLIENT.DescribeMigrateSources(args); err != nil {
+		fmt.Println("describe migrate sources failed: ", err)
+	} else {
+		fmt.Println("describe migrate sources: ", res)
+	}
+}
+
+func TestDeleteMigrateSources(t *testing.T) {
+	args := &api.DeleteMigrateSourcesArgs{
+		MigrateSourceIds: []string{MIGRATE_TEST_SOURCE_ID},
+	}
+	if err := BCC_CLIENT.DeleteMigrateSources(args); err != nil {
+		fmt.Println("delete migrate sources failed: ", err)
+	} else {
+		fmt.Println("delete migrate sources success")
+	}
+}
+
+func TestCreateMigrateTask(t *testing.T) {
+	maxBandwidth := 100
+	args := &api.CreateMigrateTaskArgs{
+		MigrateTaskName:    "sdk-test-task",
+		MigrateSourceIds:   []string{MIGRATE_TEST_SOURCE_ID},
+		MaxBandwidthInMbps: &maxBandwidth,
+		TargetType:         "IMAGE",
+		ImageName:          "sdk-test-image",
+		RegionId:           "bj",
+		ZoneName:           "cn-bj-a",
+		NetMode:            "public",
+	}
+	if res, err := BCC_CLIENT.CreateMigrateTask(args); err != nil {
+		fmt.Println("create migrate task failed: ", err)
+	} else {
+		fmt.Println("create migrate task: ", res)
+	}
+}
+
+func TestDeleteMigrateTasks(t *testing.T) {
+	args := &api.MigrateTaskIdsArgs{
+		MigrateTaskIds: []string{MIGRATE_TEST_TASK_ID},
+	}
+	if err := BCC_CLIENT.DeleteMigrateTasks(args); err != nil {
+		fmt.Println("delete migrate tasks failed: ", err)
+	} else {
+		fmt.Println("delete migrate tasks success")
+	}
+}
+
+func TestStartMigrateTask(t *testing.T) {
+	args := &api.MigrateTaskIdsArgs{
+		MigrateTaskIds: []string{MIGRATE_TEST_TASK_ID},
+	}
+	if err := BCC_CLIENT.StartMigrateTask(args); err != nil {
+		fmt.Println("start migrate task failed: ", err)
+	} else {
+		fmt.Println("start migrate task success")
+	}
+}
+
+func TestPauseMigrateTask(t *testing.T) {
+	args := &api.MigrateTaskIdsArgs{
+		MigrateTaskIds: []string{MIGRATE_TEST_TASK_ID},
+	}
+	if err := BCC_CLIENT.PauseMigrateTask(args); err != nil {
+		fmt.Println("pause migrate task failed: ", err)
+	} else {
+		fmt.Println("pause migrate task success")
+	}
+}
+
+func TestStartIncrementalMigrate(t *testing.T) {
+	args := &api.StartIncrementalMigrateArgs{
+		MigrateTaskIds: []string{MIGRATE_TEST_TASK_ID},
+	}
+	if err := BCC_CLIENT.StartIncrementalMigrate(args); err != nil {
+		fmt.Println("start incremental migrate failed: ", err)
+	} else {
+		fmt.Println("start incremental migrate success")
+	}
+}
+
+func TestFinishIncrementalMigrate(t *testing.T) {
+	args := &api.FinishIncrementalMigrateArgs{
+		MigrateTaskIds: []string{MIGRATE_TEST_TASK_ID},
+		LastSync:       true,
+	}
+	if err := BCC_CLIENT.FinishIncrementalMigrate(args); err != nil {
+		fmt.Println("finish incremental migrate failed: ", err)
+	} else {
+		fmt.Println("finish incremental migrate success")
+	}
+}
+
+func TestDescribeMigrateTasks(t *testing.T) {
+	args := &api.DescribeMigrateTasksArgs{
+		MaxKeys: 10,
+	}
+	if res, err := BCC_CLIENT.DescribeMigrateTasks(args); err != nil {
+		fmt.Println("describe migrate tasks failed: ", err)
+	} else {
+		fmt.Println("describe migrate tasks: ", res)
+	}
 }

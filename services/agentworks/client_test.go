@@ -19,6 +19,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -135,6 +136,72 @@ func TestActorHeaderIsSent(t *testing.T) {
 	}
 	if gotActor != "zhangsan" {
 		t.Errorf("actor header = %q, want zhangsan", gotActor)
+	}
+}
+
+// TestActorHeaderNotSentOnAdminOnlyEndpoints 验证 SetActorId 不会打断只允许管理员调用的管理接口：
+// 这类接口带上该头会被服务端判成员工而返回 403，SDK 必须省略。其余接口（含只读查询）带头无碍。
+func TestActorHeaderNotSentOnAdminOnlyEndpoints(t *testing.T) {
+	var gotActor string
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotActor = r.Header.Get(HeaderActorId)
+		_, _ = w.Write([]byte(`{"result":{"agentId":"ag-1"},"requestId":"req-5"}`))
+	})
+	client.SetActorId("zhangsan")
+
+	// Agent Def 写接口只允许管理员，必须不带。
+	if _, err := client.CreateAgent(&CreateAgentArgs{
+		Metadata: Metadata{Name: "a"},
+		Spec:     Spec{HarnessType: "opencode"},
+	}); err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+	if gotActor != "" {
+		t.Errorf("CreateAgent 不应带 actor 头，got %q", gotActor)
+	}
+
+	// 只读查询按账号隔离，带不带都无影响，默认带头。
+	if _, err := client.ListAgents(nil); err != nil {
+		t.Fatalf("ListAgents: %v", err)
+	}
+	if gotActor != "zhangsan" {
+		t.Errorf("ListAgents 应带 actor 头，got %q", gotActor)
+	}
+}
+
+// TestActorHeaderPathsAreAdminOnly 验证名单是「仅管理员可调用的管理接口」，
+// 会话/文件类接口一定不在名单内，保证它们带头。
+func TestActorHeaderPathsAreAdminOnly(t *testing.T) {
+	got := AdminOnlyPaths()
+	set := make(map[string]struct{}, len(got))
+	for _, p := range got {
+		set[p] = struct{}{}
+	}
+
+	wantAdminOnly := []string{
+		pathAgentCreate, pathAgentUpdate, pathAgentDelete,
+		pathModelCreate, pathModelUpdate, pathModelDelete, pathModelCheckConn,
+		pathMcpCreate, pathMcpUpdate, pathMcpDelete, pathMcpToolsList,
+	}
+	for _, p := range wantAdminOnly {
+		if _, ok := set[p]; !ok {
+			t.Errorf("管理接口 %s 应省略 actor 头", p)
+		}
+	}
+
+	wantWithActor := []string{
+		pathSessionCreate, pathSessionMessage, pathSessionEvents, pathSessionGet,
+		pathSessionList, pathSessionDelete, pathSessionCancel, pathMessageList, pathMessageGet,
+		pathFileUpload, pathFileList, pathFileDownload, pathFileDelete,
+	}
+	for _, p := range wantWithActor {
+		if _, ok := set[p]; ok {
+			t.Errorf("会话/文件接口 %s 不应省略 actor 头", p)
+		}
+	}
+
+	if len(got) != len(wantAdminOnly) {
+		t.Errorf("名单条目数 = %d，只应包含 %d 个管理接口: %v", len(got), len(wantAdminOnly), got)
 	}
 }
 
@@ -376,5 +443,40 @@ func TestListSessionsSendsStatusFilter(t *testing.T) {
 	}
 	if _, ok := gotBodies[1]["status"]; ok {
 		t.Error("status should be omitted when unset")
+	}
+}
+
+// TestCancelTurnSendsSessionIdAndDecodesResult 验证取消当前轮次接口：请求体只带 sessionId，
+// 响应 result 的 cancelRequested 被完整解码。
+func TestCancelTurnSendsSessionIdAndDecodesResult(t *testing.T) {
+	var gotBody map[string]interface{}
+	answer := true
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.Unmarshal(readBody(t, r), &gotBody)
+		_, _ = w.Write([]byte(`{"result":{"cancelRequested":` + strconv.FormatBool(answer) + `},"requestId":"req-cancel"}`))
+	})
+
+	result, err := client.CancelTurn(&CancelTurnArgs{SessionId: "s-1"})
+	if err != nil {
+		t.Fatalf("CancelTurn: %v", err)
+	}
+	if gotBody["sessionId"] != "s-1" {
+		t.Errorf("sessionId = %v, want s-1", gotBody["sessionId"])
+	}
+	if len(gotBody) != 1 {
+		t.Errorf("request body = %v, want only sessionId", gotBody)
+	}
+	if !result.CancelRequested {
+		t.Error("CancelRequested = false, want true")
+	}
+
+	// 当前没有进行中的轮次时，服务端回 cancelRequested=false，不应被当成错误。
+	answer = false
+	result, err = client.CancelTurn(&CancelTurnArgs{SessionId: "s-1"})
+	if err != nil {
+		t.Fatalf("CancelTurn(false): %v", err)
+	}
+	if result.CancelRequested {
+		t.Error("CancelRequested = true, want false")
 	}
 }

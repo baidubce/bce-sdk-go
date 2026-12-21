@@ -78,3 +78,16 @@ func DeleteSession(sessionId string) {
 	}
 	fmt.Printf("DeleteSession success: ok=%v\n", result.Ok)
 }
+
+// CancelTurn - cancel the turn currently running in a session (takes effect asynchronously)
+func CancelTurn(sessionId string) {
+	ak, sk, endpoint := "Your AK", "Your SK", "aw-harness.bj.baidubce.com"
+	client, _ := agentworks.NewClient(ak, sk, endpoint)
+
+	result, err := client.CancelTurn(&agentworks.CancelTurnArgs{SessionId: sessionId})
+	if err != nil {
+		panic(err)
+	}
+	// cancelRequested=false 表示当前没有进行中的轮次，不是错误。
+	fmt.Printf("CancelTurn: cancelRequested=%v\n", result.CancelRequested)
+}

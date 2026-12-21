@@ -4037,6 +4037,147 @@ if err != nil {
 }
 ```
 
+## 迁移中心
+- 注意，使用该章节接口时，client域名Endpoint(全局唯一)需设置为：bcc.baidubce.com
+
+### 查询迁移源列表
+使用以下代码可以查询迁移源列表
+```go
+args := &api.DescribeMigrateSourcesArgs{
+	// 迁移源名称，模糊搜索
+	MigrateSourceName: "test",
+	// 上一页返回的 nextMarker，首页为空
+	Marker:            "",
+	// 单页返回数量，1-1000，默认 100
+	MaxKeys:           100,
+}
+res, err := client.DescribeMigrateSources(args)
+if err != nil {
+	fmt.Println("describe migrate sources failed: ", err)
+} else {
+	fmt.Println("describe migrate sources success, result: ", res)
+}
+```
+
+### 删除迁移源
+使用以下代码可以删除迁移源
+```go
+args := &api.DeleteMigrateSourcesArgs{
+	MigrateSourceIds: []string{"your-migrate-source-id"},
+}
+err := client.DeleteMigrateSources(args)
+if err != nil {
+	fmt.Println("delete migrate sources failed: ", err)
+}
+```
+
+### 创建迁移任务
+使用以下代码可以创建迁移任务
+```go
+// 最大带宽，单位 Mbps
+maxBandwidth := 100
+args := &api.CreateMigrateTaskArgs{
+	MigrateTaskName:    "test-task",
+	MigrateSourceIds:   []string{"your-migrate-source-id"},
+	MaxBandwidthInMbps: &maxBandwidth,
+	// 迁移目标类型，可选 IMAGE 或 INSTANCE
+	TargetType:         "IMAGE",
+	// 单个迁移源且 targetType 为 IMAGE 时必填
+	ImageName:          "test-image",
+	RegionId:           "bj",
+	ZoneName:           "cn-bj-a",
+	// 网络模式，可选 public 或 private
+	NetMode:            "public",
+}
+res, err := client.CreateMigrateTask(args)
+if err != nil {
+	fmt.Println("create migrate task failed: ", err)
+} else {
+	fmt.Println("create migrate task success, result: ", res)
+}
+```
+
+### 删除迁移任务
+使用以下代码可以删除迁移任务
+```go
+args := &api.MigrateTaskIdsArgs{
+	MigrateTaskIds: []string{"your-migrate-task-id"},
+}
+err := client.DeleteMigrateTasks(args)
+if err != nil {
+	fmt.Println("delete migrate tasks failed: ", err)
+}
+```
+
+### 启动迁移任务
+使用以下代码可以启动迁移任务
+```go
+args := &api.MigrateTaskIdsArgs{
+	MigrateTaskIds: []string{"your-migrate-task-id"},
+}
+err := client.StartMigrateTask(args)
+if err != nil {
+	fmt.Println("start migrate task failed: ", err)
+}
+```
+
+### 暂停迁移任务
+使用以下代码可以暂停迁移任务
+```go
+args := &api.MigrateTaskIdsArgs{
+	MigrateTaskIds: []string{"your-migrate-task-id"},
+}
+err := client.PauseMigrateTask(args)
+if err != nil {
+	fmt.Println("pause migrate task failed: ", err)
+}
+```
+
+### 启动增量迁移
+使用以下代码可以启动增量迁移
+```go
+args := &api.StartIncrementalMigrateArgs{
+	MigrateTaskIds: []string{"your-migrate-task-id"},
+}
+err := client.StartIncrementalMigrate(args)
+if err != nil {
+	fmt.Println("start incremental migrate failed: ", err)
+}
+```
+
+### 完成增量迁移
+使用以下代码可以完成增量迁移
+```go
+args := &api.FinishIncrementalMigrateArgs{
+	MigrateTaskIds: []string{"your-migrate-task-id"},
+	// 是否完成最后一次增量同步
+	LastSync:       true,
+}
+err := client.FinishIncrementalMigrate(args)
+if err != nil {
+	fmt.Println("finish incremental migrate failed: ", err)
+}
+```
+
+### 查询迁移任务列表
+使用以下代码可以查询迁移任务列表
+```go
+args := &api.DescribeMigrateTasksArgs{
+	// 迁移任务名称，模糊搜索
+	MigrateTaskName: "test",
+	// 上一页返回的 nextMarker，首页为空
+	Marker:          "",
+	// 单页返回数量，1-1000，默认 100
+	MaxKeys:         100,
+}
+res, err := client.DescribeMigrateTasks(args)
+if err != nil {
+	fmt.Println("describe migrate tasks failed: ", err)
+} else {
+	fmt.Println("describe migrate tasks success, result: ", res)
+}
+```
+
 ## 地域
 ### 查询BCC(CDS、预留实例劵)域名列表
 - 注意，使用该接口时，client域名Endpoint(全局唯一)需设置为：bcc.baidubce.com
