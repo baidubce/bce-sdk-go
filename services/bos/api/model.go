@@ -18,6 +18,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"time"
 )
@@ -186,6 +187,28 @@ type LifecycleConditionType struct {
 	Tag        map[string]string          `json:"tag,omitempty"`
 }
 
+// MarshalJSON omits zero-value nested structs (Time, ObjectSize) because Go's
+// encoding/json ignores omitempty on non-pointer struct fields, which would
+// otherwise emit invalid empty objects like "objectSize": {} to BOS.
+func (c LifecycleConditionType) MarshalJSON() ([]byte, error) {
+	payload := struct {
+		Time       *LifecycleConditionTimeType `json:"time,omitempty"`
+		ObjectSize *LifecycleObjectSizeType    `json:"objectSize,omitempty"`
+		Tag        map[string]string           `json:"tag,omitempty"`
+	}{
+		Tag: c.Tag,
+	}
+	if c.Time.DateGreaterThan != "" {
+		t := c.Time
+		payload.Time = &t
+	}
+	if c.ObjectSize.MinSize != 0 || c.ObjectSize.MaxSize != 0 {
+		s := c.ObjectSize
+		payload.ObjectSize = &s
+	}
+	return json.Marshal(payload)
+}
+
 // LifecycleActionType defines the structure of lifecycle action
 type LifecycleActionType struct {
 	Name         string `json:"name"`
@@ -206,6 +229,32 @@ type LifecycleRuleType struct {
 	Action                    LifecycleActionType    `json:"action"`
 	ExpiredObjectDeleteMarker string                 `json:"ExpiredObjectDeleteMarker,omitempty"`
 	Not                       lifecycleNotRule       `json:"not,omitempty"`
+}
+
+// MarshalJSON omits a zero-value Not struct because Go's encoding/json ignores
+// omitempty on non-pointer struct fields, which would otherwise emit "not": {}.
+func (r LifecycleRuleType) MarshalJSON() ([]byte, error) {
+	payload := struct {
+		Id                        string                 `json:"id"`
+		Status                    string                 `json:"status"`
+		Resource                  []string               `json:"resource"`
+		Condition                 LifecycleConditionType `json:"condition"`
+		Action                    LifecycleActionType    `json:"action"`
+		ExpiredObjectDeleteMarker string                 `json:"ExpiredObjectDeleteMarker,omitempty"`
+		Not                       *lifecycleNotRule      `json:"not,omitempty"`
+	}{
+		Id:                        r.Id,
+		Status:                    r.Status,
+		Resource:                  r.Resource,
+		Condition:                 r.Condition,
+		Action:                    r.Action,
+		ExpiredObjectDeleteMarker: r.ExpiredObjectDeleteMarker,
+	}
+	if r.Not.Resource != "" || len(r.Not.Tag) > 0 {
+		n := r.Not
+		payload.Not = &n
+	}
+	return json.Marshal(payload)
 }
 
 // GetBucketLifecycleResult defines the lifecycle argument structure for putting
